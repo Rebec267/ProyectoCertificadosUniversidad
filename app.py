@@ -3,17 +3,22 @@
 # El SALON (templates/ y static/) solo muestra informacion: no calcula ni decide.
 
 # -*- coding: utf-8 -*-
+from pathlib import Path
+
 import pandas as pd
 from flask import Flask, abort, render_template, request
 
 from _validar_datos import calcular_promedio, decidir_certificado, normalizar_id
 
+# LADRILLO: VARIABLE -> ruta base del proyecto (donde está este archivo)
+BASE_DIR = Path(__file__).resolve().parent
+
 # LADRILLO: VARIABLE -> creamos la aplicacion Flask
 app = Flask(__name__)
 
 # LADRILLO: VARIABLES -> rutas de la Bodega (los Excel, solo lectura)
-RUTA_MAESTRO = "Insumos/Maestro_Estudiantes.xlsx"
-RUTA_EVALUACIONES = "Insumos/Registro_Evaluaciones.xlsx"
+RUTA_MAESTRO = BASE_DIR / "Insumos" / "Maestro_Estudiantes.xlsx"
+RUTA_EVALUACIONES = BASE_DIR / "Insumos" / "Registro_Evaluaciones.xlsx"
 
 
 # ---------- LADRILLO: FUNCIÓN (lee los dos Excel) ----------
