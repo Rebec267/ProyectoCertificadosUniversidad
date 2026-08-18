@@ -24,7 +24,14 @@ app.secret_key = os.getenv("FLASK_SECRET_KEY", "cambiar-esta-clave-en-produccion
 # LADRILLO: VARIABLES -> rutas de la Bodega (los Excel, solo lectura)
 RUTA_MAESTRO = BASE_DIR / "Insumos" / "Maestro_Estudiantes.xlsx"
 RUTA_EVALUACIONES = BASE_DIR / "Insumos" / "Registro_Evaluaciones.xlsx"
-RUTA_USUARIOS_DB = BASE_DIR / "usuarios.db"
+
+# En Vercel el sistema de archivos del proyecto es solo lectura.
+# Por eso, para sqlite usamos /tmp en produccion serverless
+# y mantenemos usuarios.db local cuando trabajamos en desarrollo.
+if os.getenv("VERCEL"):
+    RUTA_USUARIOS_DB = Path("/tmp/usuarios.db")
+else:
+    RUTA_USUARIOS_DB = BASE_DIR / "usuarios.db"
 
 
 # ---------- LADRILLO: FUNCIONES (base local de usuarios) ----------
