@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ingreso - Academia Horizonte</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header>
+        <h1>Academia Horizonte</h1>
+        <p>Ingreso al sistema de certificados</p>
+    </header>
+
+    <main>
+        <section class="acceso">
+            <h2>Iniciar sesión</h2>
+            <p>Ingresa tu correo y contraseña para continuar.</p>
+
+            {% if mensaje_error %}
+            <div class="alerta alerta-error">{{ mensaje_error }}</div>
+            {% endif %}
+
+            {% if not acceso_configurado %}
+            <div class="alerta alerta-aviso">
+                No hay usuarios configurados. Define ADMIN_EMAIL y ADMIN_PASSWORD (o ADMIN_PASSWORD_HASH) para crear el primer administrador.
+            </div>
+            {% endif %}
+
+            <form method="post" action="{{ url_for('login', next=request.args.get('next', '')) }}" class="form-acceso">
+                <label for="correo">Correo</label>
+                <input type="email" id="correo" name="correo" required autocomplete="username">
+
+                <label for="contrasena">Contraseña</label>
+                <input type="password" id="contrasena" name="contrasena" required autocomplete="current-password">
+
+                <button type="submit">Entrar</button>
+            </form>
+        </section>
+    </main>
+
+    <footer>
+        <p>Academia Horizonte - Cohorte 2026-A</p>
+    </footer>
+</body>
+</html>

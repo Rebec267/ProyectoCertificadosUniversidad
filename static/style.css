@@ -34,6 +34,28 @@ header {
 header h1 { margin: 0; font-size: 2rem; letter-spacing: 2px; }
 header p { margin: 0.25rem 0 0; color: var(--dorado-claro); }
 
+.barra-sesion {
+    margin-top: 0.9rem;
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    color: var(--blanco);
+}
+
+.barra-sesion button {
+    background: var(--dorado);
+    color: var(--azul-marino);
+    border: none;
+    border-radius: 6px;
+    padding: 0.45rem 0.75rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.barra-sesion button:hover { opacity: 0.92; }
+
 main { max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; }
 
 /* ---------- Contadores (tarjetas) ---------- */
@@ -71,6 +93,133 @@ main { max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; }
     border-radius: 6px;
     font-size: 1rem;
 }
+
+/* ---------- Pantalla de acceso ---------- */
+.acceso {
+    max-width: 480px;
+    margin: 2rem auto;
+    background: var(--blanco);
+    border: 2px solid var(--dorado);
+    border-radius: 10px;
+    padding: 1.25rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.acceso h2 {
+    margin: 0 0 0.5rem;
+    color: var(--azul-marino);
+}
+
+.form-acceso {
+    display: grid;
+    gap: 0.55rem;
+    margin-top: 1rem;
+}
+
+.form-acceso label {
+    font-weight: bold;
+    color: var(--azul-medio);
+}
+
+.form-acceso input {
+    width: 100%;
+    border: 2px solid #d2dcea;
+    border-radius: 6px;
+    padding: 0.6rem 0.7rem;
+}
+
+.form-acceso input:focus {
+    outline: none;
+    border-color: var(--azul-acc);
+}
+
+.form-acceso button {
+    margin-top: 0.6rem;
+    background: var(--azul-marino);
+    color: var(--dorado);
+    border: none;
+    border-radius: 6px;
+    padding: 0.65rem 0.85rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.form-acceso button:hover { background: var(--azul-medio); }
+
+.alerta {
+    border-radius: 6px;
+    padding: 0.55rem 0.7rem;
+    margin-top: 0.75rem;
+}
+
+.alerta-error {
+    background: #fde8e6;
+    color: #8f2d23;
+    border: 1px solid #e6b6b0;
+}
+
+.alerta-aviso {
+    background: #fff7e6;
+    color: #7a5a00;
+    border: 1px solid #eedca7;
+}
+
+.alerta-exito {
+    background: #e8f6ee;
+    color: #175b34;
+    border: 1px solid #b6dfc3;
+}
+
+.panel-admin {
+    max-width: 760px;
+    margin: 0 auto 1.5rem;
+    background: var(--blanco);
+    border: 2px solid var(--dorado);
+    border-radius: 10px;
+    padding: 1rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.panel-admin h2 {
+    margin: 0;
+    color: var(--azul-marino);
+}
+
+.panel-admin p {
+    margin: 0.4rem 0 0.9rem;
+    color: #4a5a70;
+}
+
+.form-admin {
+    display: grid;
+    gap: 0.55rem;
+}
+
+.form-admin label {
+    font-weight: bold;
+    color: var(--azul-medio);
+}
+
+.form-admin input {
+    width: 100%;
+    border: 2px solid #d2dcea;
+    border-radius: 6px;
+    padding: 0.6rem 0.7rem;
+}
+
+.form-admin button {
+    margin-top: 0.6rem;
+    justify-self: start;
+    background: var(--azul-marino);
+    color: var(--dorado);
+    border: none;
+    border-radius: 6px;
+    padding: 0.65rem 0.85rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.form-admin button:hover { background: var(--azul-medio); }
 
 /* ---------- Tablas ---------- */
 .tabla {
@@ -145,4 +294,10 @@ footer {
     color: var(--azul-marino);
     border-top: 2px solid var(--dorado);
     margin-top: 2rem;
+}
+
+@media (max-width: 700px) {
+    dl {
+        grid-template-columns: 1fr;
+    }
 }

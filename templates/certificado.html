@@ -10,6 +10,14 @@
     <header>
         <h1>Academia Horizonte</h1>
         <p>Detalle del certificado</p>
+        {% if usuario_activo %}
+        <div class="barra-sesion">
+            <span>{{ usuario_activo.correo }} ({{ usuario_activo.rol }})</span>
+            <form method="post" action="{{ url_for('logout') }}">
+                <button type="submit">Cerrar sesión</button>
+            </form>
+        </div>
+        {% endif %}
     </header>
 
     <main>

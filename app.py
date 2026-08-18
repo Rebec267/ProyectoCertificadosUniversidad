@@ -3,10 +3,14 @@
 # El SALON (templates/ y static/) solo muestra informacion: no calcula ni decide.
 
 # -*- coding: utf-8 -*-
+import os
+import sqlite3
+from functools import wraps
 from pathlib import Path
 
 import pandas as pd
-from flask import Flask, abort, render_template, request
+from flask import Flask, abort, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from _validar_datos import calcular_promedio, decidir_certificado, normalizar_id
 
@@ -15,10 +19,139 @@ BASE_DIR = Path(__file__).resolve().parent
 
 # LADRILLO: VARIABLE -> creamos la aplicacion Flask
 app = Flask(__name__)
+app.secret_key = os.getenv("FLASK_SECRET_KEY", "cambiar-esta-clave-en-produccion")
 
 # LADRILLO: VARIABLES -> rutas de la Bodega (los Excel, solo lectura)
 RUTA_MAESTRO = BASE_DIR / "Insumos" / "Maestro_Estudiantes.xlsx"
 RUTA_EVALUACIONES = BASE_DIR / "Insumos" / "Registro_Evaluaciones.xlsx"
+RUTA_USUARIOS_DB = BASE_DIR / "usuarios.db"
+
+
+# ---------- LADRILLO: FUNCIONES (base local de usuarios) ----------
+def abrir_db_usuarios():
+    """Abre la base de usuarios y devuelve filas accesibles por nombre de columna."""
+    conexion = sqlite3.connect(RUTA_USUARIOS_DB)
+    conexion.row_factory = sqlite3.Row
+    return conexion
+
+
+def inicializar_usuarios():
+    """Crea la tabla de usuarios y registra al admin inicial desde variables de entorno."""
+    with abrir_db_usuarios() as conexion:
+        conexion.execute(
+            """
+            CREATE TABLE IF NOT EXISTS usuarios (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                correo TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                rol TEXT NOT NULL,
+                activo INTEGER NOT NULL DEFAULT 1,
+                creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+
+        admin_email = os.getenv("ADMIN_EMAIL", "").strip().lower()
+        admin_hash = os.getenv("ADMIN_PASSWORD_HASH", "").strip()
+        admin_password = os.getenv("ADMIN_PASSWORD", "").strip()
+
+        if admin_email and (admin_hash or admin_password):
+            existente = conexion.execute(
+                "SELECT id, password_hash, rol, activo FROM usuarios WHERE correo = ?",
+                (admin_email,),
+            ).fetchone()
+
+            hash_objetivo = admin_hash
+            if not hash_objetivo:
+                hash_objetivo = generate_password_hash(admin_password)
+
+            if not existente:
+                conexion.execute(
+                    "INSERT INTO usuarios (correo, password_hash, rol) VALUES (?, ?, ?)",
+                    (admin_email, hash_objetivo, "admin"),
+                )
+            else:
+                debe_actualizar = existente["rol"] != "admin" or int(existente["activo"]) != 1
+
+                if admin_hash and existente["password_hash"] != admin_hash:
+                    debe_actualizar = True
+
+                if admin_password and not check_password_hash(existente["password_hash"], admin_password):
+                    debe_actualizar = True
+
+                if debe_actualizar:
+                    conexion.execute(
+                        "UPDATE usuarios SET password_hash = ?, rol = 'admin', activo = 1 WHERE correo = ?",
+                        (hash_objetivo, admin_email),
+                    )
+
+
+def buscar_usuario(correo):
+    """Busca un usuario activo por correo."""
+    correo_norm = correo.strip().lower()
+    with abrir_db_usuarios() as conexion:
+        return conexion.execute(
+            "SELECT correo, password_hash, rol FROM usuarios WHERE correo = ? AND activo = 1",
+            (correo_norm,),
+        ).fetchone()
+
+
+def contar_usuarios_activos():
+    """Cuenta usuarios activos para saber si el acceso ya esta configurado."""
+    with abrir_db_usuarios() as conexion:
+        fila = conexion.execute("SELECT COUNT(*) AS total FROM usuarios WHERE activo = 1").fetchone()
+    return int(fila["total"])
+
+
+def crear_usuario_normal(correo, contrasena_plana):
+    """Registra un usuario normal con hash de contrasena."""
+    correo_norm = correo.strip().lower()
+    hash_contrasena = generate_password_hash(contrasena_plana)
+    with abrir_db_usuarios() as conexion:
+        conexion.execute(
+            "INSERT INTO usuarios (correo, password_hash, rol) VALUES (?, ?, ?)",
+            (correo_norm, hash_contrasena, "normal"),
+        )
+
+
+# ---------- LADRILLO: FUNCIÓN (decorador para proteger rutas) ----------
+def login_requerido(funcion):
+    """Redirige al login cuando no hay sesion activa."""
+
+    @wraps(funcion)
+    def envoltura(*args, **kwargs):
+        if not session.get("usuario_correo"):
+            return redirect(url_for("login", next=request.path))
+        return funcion(*args, **kwargs)
+
+    return envoltura
+
+
+def admin_requerido(funcion):
+    """Permite acceso solo a usuarios con rol admin."""
+
+    @wraps(funcion)
+    def envoltura(*args, **kwargs):
+        if session.get("usuario_rol") != "admin":
+            abort(403)
+        return funcion(*args, **kwargs)
+
+    return envoltura
+
+
+@app.context_processor
+def inyectar_usuario_activo():
+    """Hace disponible el usuario activo en todas las plantillas."""
+    correo = session.get("usuario_correo")
+    rol = session.get("usuario_rol")
+    if not correo:
+        return {"usuario_activo": None}
+    return {
+        "usuario_activo": {
+            "correo": correo,
+            "rol": rol,
+        }
+    }
 
 
 # ---------- LADRILLO: FUNCIÓN (lee los dos Excel) ----------
@@ -119,7 +252,48 @@ def calcular_resultados(df_maestro, df_eval):
 
 
 # ---------- LADRILLO: rutas del servidor (la Cocina) ----------
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    """Pantalla de acceso por correo + contrasena."""
+    if session.get("usuario_correo"):
+        return redirect(url_for("index"))
+
+    inicializar_usuarios()
+    mensaje_error = ""
+
+    if request.method == "POST":
+        correo = request.form.get("correo", "").strip().lower()
+        contrasena = request.form.get("contrasena", "")
+        usuario = buscar_usuario(correo)
+
+        if usuario and check_password_hash(usuario["password_hash"], contrasena):
+            session.clear()
+            session["usuario_correo"] = usuario["correo"]
+            session["usuario_rol"] = usuario["rol"]
+
+            destino = request.args.get("next")
+            if destino:
+                return redirect(destino)
+            return redirect(url_for("index"))
+
+        mensaje_error = "Correo o contraseña incorrectos."
+
+    return render_template(
+        "login.html",
+        mensaje_error=mensaje_error,
+        acceso_configurado=contar_usuarios_activos() > 0,
+    )
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    """Cierra la sesion actual y vuelve al login."""
+    session.clear()
+    return redirect(url_for("login"))
+
+
 @app.route("/")
+@login_requerido
 def index():
     """Pagina principal: contadores, filtro por programa y tabla de certificados."""
     df_maestro, df_eval = leer_datos()
@@ -135,17 +309,60 @@ def index():
     else:
         visibles = [c for c in certificados if c["emitible"] and c["programa"] == filtro]
 
+    es_admin = session.get("usuario_rol") == "admin"
+    inconsistencias_visibles = inconsistencias if es_admin else []
+
+    mensaje_ok = session.pop("mensaje_ok", "")
+    mensaje_error = session.pop("mensaje_error", "")
+
     return render_template(
         "index.html",
         certificados=visibles,
         totales=conteos,
-        inconsistencias=inconsistencias,
+        inconsistencias=inconsistencias_visibles,
+        puede_ver_inconsistencias=es_admin,
+        es_admin=es_admin,
         programas=programas,
         filtro=filtro,
+        mensaje_ok=mensaje_ok,
+        mensaje_error=mensaje_error,
     )
 
 
+@app.route("/admin/usuarios", methods=["POST"])
+@login_requerido
+@admin_requerido
+def crear_usuario():
+    """Alta de usuario normal realizada por un admin."""
+    inicializar_usuarios()
+
+    correo_nuevo = request.form.get("correo_nuevo", "").strip().lower()
+    contrasena_nueva = request.form.get("contrasena_nueva", "")
+    confirmar_contrasena = request.form.get("confirmar_contrasena", "")
+
+    if not correo_nuevo or "@" not in correo_nuevo:
+        session["mensaje_error"] = "Debes ingresar un correo valido."
+        return redirect(url_for("index"))
+
+    if len(contrasena_nueva) < 8:
+        session["mensaje_error"] = "La contrasena debe tener al menos 8 caracteres."
+        return redirect(url_for("index"))
+
+    if contrasena_nueva != confirmar_contrasena:
+        session["mensaje_error"] = "La confirmacion de contrasena no coincide."
+        return redirect(url_for("index"))
+
+    if buscar_usuario(correo_nuevo):
+        session["mensaje_error"] = "Ese correo ya existe en el sistema."
+        return redirect(url_for("index"))
+
+    crear_usuario_normal(correo_nuevo, contrasena_nueva)
+    session["mensaje_ok"] = "Usuario normal creado correctamente."
+    return redirect(url_for("index"))
+
+
 @app.route("/certificado/<identificacion>")
+@login_requerido
 def certificado(identificacion):
     """Ficha de un estudiante; devuelve 404 si la identificacion no existe."""
     df_maestro, df_eval = leer_datos()

@@ -10,9 +10,44 @@
     <header>
         <h1>Academia Horizonte</h1>
         <p>Emisión de certificados por cohorte</p>
+        {% if usuario_activo %}
+        <div class="barra-sesion">
+            <span>{{ usuario_activo.correo }} ({{ usuario_activo.rol }})</span>
+            <form method="post" action="{{ url_for('logout') }}">
+                <button type="submit">Cerrar sesión</button>
+            </form>
+        </div>
+        {% endif %}
     </header>
 
     <main>
+        {% if mensaje_ok %}
+        <div class="alerta alerta-exito">{{ mensaje_ok }}</div>
+        {% endif %}
+
+        {% if mensaje_error %}
+        <div class="alerta alerta-error">{{ mensaje_error }}</div>
+        {% endif %}
+
+        {% if es_admin %}
+        <section class="panel-admin">
+            <h2>Alta de usuario normal</h2>
+            <p>Solo un administrador puede habilitar nuevos accesos.</p>
+            <form method="post" action="{{ url_for('crear_usuario') }}" class="form-admin">
+                <label for="correo_nuevo">Correo del nuevo usuario</label>
+                <input type="email" id="correo_nuevo" name="correo_nuevo" required>
+
+                <label for="contrasena_nueva">Contraseña temporal</label>
+                <input type="password" id="contrasena_nueva" name="contrasena_nueva" minlength="8" required>
+
+                <label for="confirmar_contrasena">Confirmar contraseña</label>
+                <input type="password" id="confirmar_contrasena" name="confirmar_contrasena" minlength="8" required>
+
+                <button type="submit">Crear usuario</button>
+            </form>
+        </section>
+        {% endif %}
+
         <!-- Contadores de certificados (los calcula la Cocina, aqui solo se muestran) -->
         <section class="contadores">
             <div class="tarjeta tarjeta-verde">
@@ -80,6 +115,7 @@
         </section>
 
         <!-- Seccion de inconsistencias detectadas en el cruce de datos -->
+        {% if puede_ver_inconsistencias %}
         <section class="inconsistencias">
             <h2>Inconsistencias detectadas ({{ inconsistencias | length }})</h2>
             <table>
@@ -105,6 +141,7 @@
                 </tbody>
             </table>
         </section>
+        {% endif %}
     </main>
 
     <footer>
